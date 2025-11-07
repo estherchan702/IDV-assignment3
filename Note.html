@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Optimization Route — Visual Storyboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- D3.js -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, -apple-system,
+        "SF Pro Text", -apple-system, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #fdf4ff 0, #f9fafb 40%, #eef2ff 100%);
+      color: #0f172a;
+    }
+
+    /* Smooth card & panel styling */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 1.5rem;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+      border: 1px solid rgba(148, 163, 253, 0.16);
+      backdrop-filter: blur(10px);
+    }
+
+    .step-card {
+      border-radius: 1.1rem;
+      padding: 14px 14px 12px;
+      border: 1px solid rgba(148, 163, 253, 0.18);
+      background: linear-gradient(to bottom, #ffffff, #f9fafb);
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .step-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
+      border-color: rgba(79, 70, 229, 0.4);
+    }
+
+    /* SVG area */
+    #optimize-svg {
+      width: 100%;
+      height: 360px;
+      border-radius: 1.25rem;
+      overflow: hidden;
+      background: radial-gradient(circle at top left, #eef2ff, #ffffff);
+      box-shadow: inset 0 0 0 1px rgba(148, 163, 253, 0.18);
+      cursor: default;
+    }
+
+    .grid-line {
+      stroke: #e5e7eb;
+      stroke-width: 1;
+    }
+
+    .opt-path {
+      fill: none;
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .key-point {
+      stroke: #ffffff;
+      stroke-width: 2;
+      transition: r 0.2s ease, transform 0.2s ease;
+    }
+
+    .key-point-label {
+      font-size: 12px;
+      font-weight: 600;
+      fill: #4f46e5;
+      paint-order: stroke;
+      stroke: #ffffff;
+      stroke-width: 4px;
+      stroke-linejoin: round;
+    }
+
+    .arrow-marker {
+      fill: #4f46e5;
+    }
+
+    .hint-pill {
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #4f46e5;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #4f46e5;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen">
+  <div class="max-w-6xl mx-auto px-5 py-10 lg:py-14">
+    <!-- Header -->
+    <header class="mb-8 lg:mb-10">
+      <div class="inline-flex items-center gap-2 mb-3">
+        <span class="hint-pill">
+          <span class="dot"></span>
+          From rough SVGs to a clean optimization route
+        </span>
+      </div>
+      <h1 class="text-3xl lg:text-4xl font-semibold text-slate-900 mb-2">
+        Optimization Route Visualization
+      </h1>
+      <p class="text-slate-600 max-w-2xl">
+        A structured, AI-assisted workflow to design an optimization route graph:
+        from grid and smooth paths to key points, animation, interaction, and final integration.
+      </p>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+      <!-- SVG Visualization Panel -->
+      <section class="glass-panel p-4 lg:p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-[0.16em]">
+              Live Route Diagram
+            </h2>
+            <p class="text-xs text-slate-500">
+              Grid, smooth path, key points (x, x'), dynamic arrow, hover interactions.
+            </p>
+          </div>
+          <div class="flex flex-col items-end gap-1">
+            <span class="text-[10px] text-slate-500">Rendered with D3 + SVG</span>
+            <span class="text-[10px] text-slate-400">
+              Manual coordinates • AI-assisted structure
+            </span>
+          </div>
+        </div>
+
+        <svg id="optimize-svg"></svg>
+
+        <div class="grid grid-cols-2 gap-3 text-[10px] text-slate-600 mt-1">
+          <div class="flex flex-col gap-1">
+            <div class="font-semibold text-slate-800 text-xs">What this shows</div>
+            <ul class="list-disc list-inside leading-snug">
+              <li>Grid as reference system</li>
+              <li>Smooth interpolated route</li>
+              <li>Key points x and x'</li>
+              <li>Arrow moving along path</li>
+            </ul>
+          </div>
+          <div class="flex flex-col gap-1">
+            <div class="font-semibold text-slate-800 text-xs">Technical hints</div>
+            <ul class="list-disc list-inside leading-snug">
+              <li><code>d3.line()</code> builds the path from coordinates</li>
+              <li><code>stroke-dasharray</code> animates drawing</li>
+              <li><code>getPointAtLength()</code> tracks arrow position</li>
+              <li>Text positions are manually tuned for clarity</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Process Steps Panel -->
+      <section class="glass-panel p-4 lg:p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between mb-1.5">
+          <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-[0.16em]">
+            Design & Implementation Flow
+          </h2>
+          <span class="text-[10px] text-slate-500">
+            Human control × AI support
+          </span>
+        </div>
+
+        <!-- Step 1 -->
+        <div class="step-card">
+          <div class="text-[10px] font-semibold text-indigo-500 mb-0.5">Step 1 · Concept</div>
+          <div class="text-xs text-slate-800 font-medium mb-0.5">
+            Define the optimization route
+          </div>
+          <p class="text-[11px] text-slate-600 leading-snug">
+            Identify what needs to be shown: a grid-based space, a smooth route, arrows, and two
+            key points <span class="font-semibold">x</span> and
+            <span class="font-semibold">x'</span> to highlight the idea of “moving toward a better solution”.
+          </p>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="step-card">
+          <div class="text-[10px] font-semibold text-indigo-500 mb-0.5">Step 2 · AI Framework</div>
+          <div class="text-xs text-slate-800 font-medium mb-0.5">
+            Generate the base structure with AI
+          </div>
+          <p class="text-[11px] text-slate-600 leading-snug">
+            Use AI to scaffold the page with HTML + Tailwind and D3.js initialization
+            (SVG canvas, scales, and grid). This accelerates setup while keeping the structure editable.
+          </p>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="step-card">
+          <div class="text-[10px] font-semibold text-indigo-500 mb-0.5">Step 3 · Manual Precision</div>
+          <div class="text-xs text-slate-800 font-medium mb-0.5">
+            Handcrafted path & key coordinates
+          </div>
+          <p class="text-[11px] text-slate-600 leading-snug">
+            Manually define the route and anchor points, then use
+            <code class="px-1 bg-slate-50 rounded">d3.line()</code> with smooth interpolation for a clean curve.
+            Adjust label positions by hand to avoid overlap and preserve readability.
+          </p>
+        </div>
+
+        <!-- Step 4 -->
+        <div class="step-card">
+          <div class="text-[10px] font-semibold text-indigo-500 mb-0.5">Step 4 · Motion & Direction</div>
+          <div class="text-xs text-slate-800 font-medium mb-0.5">
+            Animate the path & arrow
+          </div>
+          <p class="text-[11px] text-slate-600 leading-snug">
+            Apply a stroke-drawing animation and attach an arrow that follows the path using
+            <code class="px-1 bg-slate-50 rounded">getPointAtLength()</code>,
+            making the optimization direction visually explicit.
+          </p>
+        </div>
+
+        <!-- Step 5 -->
+        <div class="step-card">
+          <div class="text-[10px] font-semibold text-indigo-500 mb-0.5">Step 5 · Interaction & Polish</div>
+          <div class="text-xs text-slate-800 font-medium mb-0.5">
+            Add hover feedback & refine styling
+          </div>
+          <p class="text-[11px] text-slate-600 leading-snug">
+            Implement hover states to emphasize key points and refine typography, spacing, and colors,
+            resulting in a cohesive, readable, and explainable visualization.
+          </p>
+        </div>
+
+        <!-- Final note -->
+        <div class="mt-1.5 text-[10px] text-slate-500 leading-snug">
+          The final page is not just a figure: it documents the workflow —
+          <span class="font-semibold text-slate-700">
+            manual control of coordinates + AI-assisted structure + clear visual storytelling.
+          </span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- D3 Script for the Optimization Route -->
+  <script>
+    const svg = d3.select("#optimize-svg");
+    const width = parseInt(svg.style("width"));
+    const height = parseInt(svg.style("height"));
+
+    const padding = { top: 26, right: 28, bottom: 24, left: 30 };
+
+    // Coordinate scales
+    const xScale = d3.scaleLinear().domain([0, 10]).range([padding.left, width - padding.right]);
+    const yScale = d3.scaleLinear().domain([0, 10]).range([height - padding.bottom, padding.top]);
+
+    // Draw grid
+    const gridGroup = svg.append("g").attr("class", "grid");
+
+    const xTicks = d3.range(0, 11);
+    const yTicks = d3.range(0, 11);
+
+    gridGroup
+      .selectAll(".v-line")
+      .data(xTicks)
+      .enter()
+      .append("line")
+      .attr("class", "grid-line")
+      .attr("x1", d => xScale(d))
+      .attr("y1", yScale(0))
+      .attr("x2", d => xScale(d))
+      .attr("y2", yScale(10))
+      .attr("opacity", d => (d === 0 || d === 10 ? 0.18 : 0.12));
+
+    gridGroup
+      .selectAll(".h-line")
+      .data(yTicks)
+      .enter()
+      .append("line")
+      .attr("class", "grid-line")
+      .attr("x1", xScale(0))
+      .attr("y1", d => yScale(d))
+      .attr("x2", xScale(10))
+      .attr("y2", d => yScale(d))
+      .attr("opacity", d => (d === 0 || d === 10 ? 0.18 : 0.10));
+
+    // Path coordinates (manually defined)
+    const routePoints = [
+      { x: 1, y: 8 },
+      { x: 2.5, y: 7.2 },
+      { x: 4.0, y: 6.0 },
+      { x: 5.2, y: 4.9 },
+      { x: 6.4, y: 3.8 },
+      { x: 7.4, y: 3.1 },
+      { x: 8.4, y: 2.4 }
+    ];
+
+    const lineGen = d3.line()
+      .x(d => xScale(d.x))
+      .y(d => yScale(d.y))
+      .curve(d3.curveCatmullRom.alpha(0.6));
+
+    // Define arrow marker
+    svg.append("defs")
+      .append("marker")
+      .attr("id", "route-arrow")
+      .attr("viewBox", "0 0 10 10")
+      .attr("refX", 7)
+      .attr("refY", 5)
+      .attr("markerWidth", 6)
+      .attr("markerHeight", 6)
+      .attr("orient", "auto")
+      .append("path")
+      .attr("class", "arrow-marker")
+      .attr("d", "M0,0 L10,5 L0,10 z");
+
+    // Main path (with subtle gradient via stroke color animation)
+    const path = svg.append("path")
+      .attr("class", "opt-path")
+      .attr("d", lineGen(routePoints))
+      .attr("stroke", "#4f46e5")
+      .attr("marker-end", "url(#route-arrow)");
+
+    // Path draw animation
+    const totalLength = path.node().getTotalLength();
+
+    path
+      .attr("stroke-dasharray", totalLength + " " + totalLength)
+      .attr("stroke-dashoffset", totalLength)
+      .transition()
+      .duration(1800)
+      .ease(d3.easeCubicOut)
+      .attr("stroke-dashoffset", 0);
+
+    // Key points: x (start) and x' (end)
+    const start = routePoints[0];
+    const end = routePoints[routePoints.length - 1];
+
+    const keyPointsGroup = svg.append("g");
+
+    const keyX = keyPointsGroup.append("circle")
+      .attr("class", "key-point")
+      .attr("cx", xScale(start.x))
+      .attr("cy", yScale(start.y))
+      .attr("r", 6)
+      .attr("fill", "#f97316");
+
+    const keyXLabel = keyPointsGroup.append("text")
+      .attr("class", "key-point-label")
+      .attr("x", xScale(start.x) - 8)
+      .attr("y", yScale(start.y) - 10)
+      .text("x");
+
+    const keyXPrime = keyPointsGroup.append("circle")
+      .attr("class", "key-point")
+      .attr("cx", xScale(end.x))
+      .attr("cy", yScale(end.y))
+      .attr("r", 6)
+      .attr("fill", "#22c55e");
+
+    const keyXPrimeLabel = keyPointsGroup.append("text")
+      .attr("class", "key-point-label")
+      .attr("x", xScale(end.x) + 4)
+      .attr("y", yScale(end.y) - 8)
+      .text("x'");
+
+    // Arrow "dot" moving along the path
+    const arrowDot = svg.append("circle")
+      .attr("r", 4)
+      .attr("fill", "#4f46e5")
+      .attr("opacity", 0);
+
+    function animateArrow() {
+      arrowDot
+        .attr("opacity", 1)
+        .transition()
+        .duration(2200)
+        .ease(d3.easeCubicInOut)
+        .attrTween("transform", function () {
+          return function (t) {
+            const p = path.node().getPointAtLength(t * totalLength);
+            return `translate(${p.x},${p.y})`;
+          };
+        })
+        .on("end", () => {
+          arrowDot
+            .transition()
+            .duration(400)
+            .attr("opacity", 0)
+            .on("end", () => setTimeout(animateArrow, 400));
+        });
+    }
+
+    // Start arrow animation after path is drawn
+    setTimeout(animateArrow, 900);
+
+    // Hover interaction: emphasize key points when hovering the path
+    path
+      .on("mouseenter", () => {
+        keyX.transition().duration(200).attr("r", 8);
+        keyXPrime.transition().duration(200).attr("r", 8);
+      })
+      .on("mouseleave", () => {
+        keyX.transition().duration(200).attr("r", 6);
+        keyXPrime.transition().duration(200).attr("r", 6);
+      });
+  </script>
+</body>
+</html>
+

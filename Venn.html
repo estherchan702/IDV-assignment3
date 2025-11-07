@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Venn Diagram</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <style>
+        body {
+            font-family: 'Georgia', serif;
+            margin: 0;
+            padding: 20px;
+            background: #fafafa;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        #container {
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            max-width: 900px;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 30px;
+            font-style: italic;
+        }
+        .circle {
+            cursor: pointer;
+            transition: opacity 0.3s;
+        }
+        .circle-label {
+            font-size: 24px;
+            font-weight: bold;
+            pointer-events: none;
+            text-anchor: middle;
+            font-family: 'Georgia', serif;
+        }
+        .region-label {
+            font-size: 32px;
+            font-weight: bold;
+            pointer-events: none;
+            text-anchor: middle;
+            font-family: 'Georgia', serif;
+            fill: #333;
+        }
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            pointer-events: none;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            max-width: 250px;
+        }
+        .tooltip-title {
+            font-weight: bold;
+            margin-bottom: 8px;
+            font-size: 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.3);
+            padding-bottom: 5px;
+        }
+
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="chart"></div>
+    </div>
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        // Chart dimensions
+        const width = 800;
+        const height = 600;
+        const radius = 180;
+
+        // Circle positions (arranged in triangle)
+        const circles = [
+            { id: 'delete', cx: 280, cy: 380, r: radius, color: '#b8b5d6', label: 'Delete' },
+            { id: 'replace', cx: 400, cy: 200, r: radius, color: '#c9b8b8', label: 'Replace' },
+            { id: 'rewrite', cx: 520, cy: 380, r: radius, color: '#e8e1a8', label: 'Rewrite' }
+        ];
+
+        // Region labels and their positions
+        const regions = [
+            { id: 'I', x: 240, y: 440, description: 'Delete only: Removing content without replacement' },
+            { id: 'II', x: 400, y: 150, description: 'Replace only: Simple substitution operations' },
+            { id: 'III', x: 560, y: 440, description: 'Rewrite only: Complete restructuring of content' },
+            { id: 'IV', x: 320, y: 280, description: 'Delete + Replace: Removing and substituting content' },
+            { id: 'V', x: 460, y: 260, description: 'Replace + Rewrite: Substitution with restructuring' },
+            { id: 'VI', x: 400, y: 420, description: 'Delete + Rewrite: Removal with complete restructuring' },
+            { id: 'VII', x: 400, y: 320, description: 'All three: Complete transformation involving deletion, replacement, and rewriting' }
+        ];
+
+        // Create SVG
+        const svg = d3.select('#chart')
+            .append('svg')
+            .attr('width', width)
+            .attr('height', height);
+
+        // Tooltip
+        const tooltip = d3.select('#tooltip');
+
+        // Draw circles with initial scale of 0
+        const circleGroups = svg.selectAll('.circle-group')
+            .data(circles)
+            .enter()
+            .append('g')
+            .attr('class', 'circle-group');
+
+        const circleElements = circleGroups.append('circle')
+            .attr('class', 'circle')
+            .attr('cx', d => d.cx)
+            .attr('cy', d => d.cy)
+            .attr('r', 0)
+            .attr('fill', d => d.color)
+            .attr('opacity', 0.6)
+            .attr('stroke', '#fff')
+            .attr('stroke-width', 3);
+
+        // Add circle labels
+        const circleLabels = circleGroups.append('text')
+            .attr('class', 'circle-label')
+            .attr('x', d => {
+                if (d.id === 'delete') return d.cx - 120;
+                if (d.id === 'rewrite') return d.cx + 120;
+                return d.cx;
+            })
+            .attr('y', d => {
+                if (d.id === 'delete' || d.id === 'rewrite') return d.cy + 80;
+                return d.cy - 140;
+            })
+            .text(d => d.label)
+            .attr('opacity', 0);
+
+        // Add region labels (Roman numerals)
+        const regionLabels = svg.selectAll('.region-label')
+            .data(regions)
+            .enter()
+            .append('text')
+            .attr('class', 'region-label')
+            .attr('x', d => d.x)
+            .attr('y', d => d.y)
+            .text(d => d.id)
+            .attr('opacity', 0);
+
+        // Add invisible interaction areas for regions
+        const regionAreas = svg.selectAll('.region-area')
+            .data(regions)
+            .enter()
+            .append('circle')
+            .attr('class', 'region-area')
+            .attr('cx', d => d.x)
+            .attr('cy', d => d.y)
+            .attr('r', 40)
+            .attr('fill', 'transparent')
+            .attr('cursor', 'pointer')
+            .on('click', function(event, d) {
+                highlightRegion(d);
+            })
+            .on('mouseover', function(event, d) {
+                d3.select(this.parentNode)
+                    .selectAll('.region-label')
+                    .filter(label => label.id === d.id)
+                    .transition()
+                    .duration(200)
+                    .attr('font-size', '38px')
+                    .attr('fill', '#5a67d8');
+                
+                tooltip
+                    .html(`<div class="tooltip-title">Region ${d.id}</div>${d.description}`)
+                    .style('left', (event.pageX + 15) + 'px')
+                    .style('top', (event.pageY - 15) + 'px')
+                    .style('opacity', 1);
+            })
+            .on('mouseout', function(event, d) {
+                d3.select(this.parentNode)
+                    .selectAll('.region-label')
+                    .filter(label => label.id === d.id)
+                    .transition()
+                    .duration(200)
+                    .attr('font-size', '32px')
+                    .attr('fill', '#333');
+                
+                tooltip.style('opacity', 0);
+            });
+
+        // Circle interactions
+        circleElements
+            .on('click', function(event, d) {
+                highlightCircle(d);
+            })
+            .on('mouseover', function(event, d) {
+                d3.select(this)
+                    .transition()
+                    .duration(200)
+                    .attr('opacity', 0.85)
+                    .attr('stroke-width', 5);
+            })
+            .on('mouseout', function(event, d) {
+                d3.select(this)
+                    .transition()
+                    .duration(200)
+                    .attr('opacity', 0.6)
+                    .attr('stroke-width', 3);
+            });
+
+        function getCircleDescription(id) {
+            const descriptions = {
+                'delete': 'Operations that remove content from the document.',
+                'replace': 'Operations that substitute existing content with new content.',
+                'rewrite': 'Operations that restructure and reformulate content while preserving meaning.'
+            };
+            return descriptions[id];
+        }
+
+        function highlightCircle(circle) {
+            circleElements
+                .transition()
+                .duration(500)
+                .attr('opacity', d => d.id === circle.id ? 0.9 : 0.2);
+            
+            circleLabels
+                .transition()
+                .duration(500)
+                .attr('opacity', d => d.id === circle.id ? 1 : 0.3);
+        }
+
+        function highlightRegion(region) {
+            regionLabels
+                .transition()
+                .duration(500)
+                .attr('opacity', d => d.id === region.id ? 1 : 0.3)
+                .attr('fill', d => d.id === region.id ? '#5a67d8' : '#333')
+                .attr('font-size', d => d.id === region.id ? '38px' : '32px');
+        }
+
+        // Initial animation
+        function animateEntry() {
+            circleElements
+                .transition()
+                .duration(1000)
+                .delay((d, i) => i * 300)
+                .ease(d3.easeElasticOut.amplitude(1).period(0.5))
+                .attr('r', d => d.r);
+            
+            circleLabels
+                .transition()
+                .duration(800)
+                .delay((d, i) => i * 300 + 500)
+                .attr('opacity', 1);
+            
+            regionLabels
+                .transition()
+                .duration(800)
+                .delay(1500)
+                .attr('opacity', 1);
+        }
+
+        // Highlight intersections
+        function highlightIntersections() {
+            const intersectionRegions = ['IV', 'V', 'VI', 'VII'];
+            
+            regionLabels
+                .transition()
+                .duration(600)
+                .attr('fill', d => intersectionRegions.includes(d.id) ? '#e53e3e' : '#333')
+                .attr('font-size', d => intersectionRegions.includes(d.id) ? '38px' : '32px')
+                .attr('opacity', 1);
+            
+            circleElements
+                .transition()
+                .duration(600)
+                .attr('opacity', 0.7);
+        }
+
+        // Reset view
+        function resetView() {
+            circleElements
+                .transition()
+                .duration(500)
+                .attr('opacity', 0.6)
+                .attr('stroke-width', 3);
+            
+            circleLabels
+                .transition()
+                .duration(500)
+                .attr('opacity', 1);
+            
+            regionLabels
+                .transition()
+                .duration(500)
+                .attr('opacity', 1)
+                .attr('fill', '#333')
+                .attr('font-size', '32px');
+        }
+
+        // Run initial animation
+        setTimeout(animateEntry, 300);
+    </script>
+</body>
+</html>

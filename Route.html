@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>D3.js Chart 3: Optimisation Route</title>
+    <!-- 1. D3.js Library -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <!-- 2. Tailwind CSS for layout and styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 3. Custom Styles for the SVG Chart -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* --- Chart Styles --- */
+
+        /* The background grid */
+        .grid-line {
+            stroke: #e5e7eb; /* light gray */
+            stroke-width: 1;
+        }
+
+        /* The "covered space" area (thick, transparent) */
+        .path-area {
+            fill: none;
+            stroke: #22d3ee; /* cyan-400 */
+            stroke-width: 30;
+            stroke-opacity: 0.3;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* The main "optimisation route" (thin, dark) */
+        .path-line {
+            fill: none;
+            stroke: #1f2937; /* gray-800 */
+            stroke-width: 2;
+        }
+
+        /* The small directional arrows on the path */
+        .path-arrow {
+            fill: #1f2937;
+            stroke: none;
+            opacity: 0; /* Will be faded in by transition */
+        }
+
+        /* Key point markers (rects) */
+        .key-point-rect {
+            stroke: #1f2937;
+            stroke-width: 1.5;
+            /* Added for a more responsive interaction */
+            transition: transform 0.2s ease-out;
+        }
+
+        /* Key point labels (x and x') */
+        .key-point-label {
+            font-size: 1.25rem;
+            font-weight: 700;
+            font-style: italic;
+            fill: #111827; /* gray-900 */
+            /* Added for a more responsive interaction */
+            transition: font-size 0.2s ease-out;
+        }
+        
+        /* Static text labels on the chart */
+        .chart-label {
+            font-size: 0.9rem;
+            fill: #4b5563; /* gray-600 */
+        }
+
+        /* --- Interaction Class --- */
+        /* This class is added on hover to make the key points "pop" */
+        .highlight-points .key-point-rect {
+            transform: scale(1.3);
+        }
+        .highlight-points .key-point-label {
+            font-size: 1.6rem;
+            fill: #000;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 p-8">
+
+    <!-- Updated wrapper to center the single chart column -->
+    <div class="max-w-4xl mx-auto">
+
+        <!-- Column 1: The D3.js Chart -->
+        <div class="bg-white p-6 rounded-xl shadow-xl">
+            <h1 class="text-3xl font-extrabold text-gray-800 mb-4">Chart 3 (Optimisation Route)</h1>
+            
+            <!-- This is where the D3 chart will be rendered -->
+            <div id="chart-container" class="border border-gray-300 rounded-lg overflow-hidden">
+                <!-- SVG will be injected here by D3 -->
+            </div>
+            
+        </div>
+
+        <!-- Column 2: Step-by-Step Notes was removed -->
+        
+    </div>
+
+    <!-- 4. The D3.js <script> Block -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- 1. Setup and Scales ---
+            const WIDTH = 600;
+            const HEIGHT = 600;
+            const MARGIN = { top: 20, right: 20, bottom: 20, left: 20 };
+            
+            // Our internal 16x16 coordinate system
+            const X_DOMAIN = [0, 16];
+            const Y_DOMAIN = [0, 16];
+            
+            // D3 Scales to convert data coordinates to pixel coordinates
+            const xScale = d3.scaleLinear()
+                .domain(X_DOMAIN)
+                .range([MARGIN.left, WIDTH - MARGIN.right]);
+                
+            const yScale = d3.scaleLinear()
+                .domain(Y_DOMAIN)
+                .range([HEIGHT - MARGIN.bottom, MARGIN.top]); // Y is inverted in SVG
+
+            // Create the main SVG container
+            const svg = d3.select("#chart-container").append("svg")
+                .attr("width", WIDTH)
+                .attr("height", HEIGHT)
+                .attr("viewBox", `0 0 ${WIDTH} ${HEIGHT}`)
+                .attr("class", "chart-svg"); // We'll add/remove a class here for interaction
+
+            // --- 2. Data Definitions ---
+            
+            // The main path, manually traced from the image
+            const routeData = [
+                { x: 6, y: 15 }, // "random start"
+                { x: 7, y: 12 },
+                { x: 5, y: 8 },
+                { x: 4, y: 5 },
+                { x: 4.5, y: 3 },
+                { x: 3, y: 2 },
+                { x: 5, y: 1 },
+                { x: 4, y: 2.5 },
+                { x: 5, y: 4 },
+                { x: 6, y: 6.5 },
+                { x: 7, y: 8 },   // 'x' point
+                { x: 9, y: 8.5 },
+                { x: 11, y: 9 },  // 'x-prime' point
+                { x: 12, y: 8.8 },
+                { x: 13, y: 9.1 },
+                { x: 12.5, y: 8.5 },
+                { x: 14, y: 8.5 }
+            ];
+
+            // Key points
+            const keyPoints = [
+                { id: 'x', x: 7, y: 8, color: '#60a5fa', label: 'x' }, // blue-400
+                { id: 'x-prime', x: 11, y: 9, color: '#f87171', label: "x'" } // red-400
+            ];
+
+            // --- 3. Draw Grid ---
+            const gridGroup = svg.append("g").attr("class", "grid-group");
+            const xTicks = d3.range(X_DOMAIN[0], X_DOMAIN[1] + 1);
+            const yTicks = d3.range(Y_DOMAIN[0], Y_DOMAIN[1] + 1);
+
+            gridGroup.selectAll(".x-grid-line")
+                .data(xTicks)
+                .enter().append("line")
+                .attr("class", "grid-line")
+                .attr("x1", d => xScale(d))
+                .attr("x2", d => xScale(d))
+                .attr("y1", yScale(Y_DOMAIN[0]))
+                .attr("y2", yScale(Y_DOMAIN[1]));
+
+            gridGroup.selectAll(".y-grid-line")
+                .data(yTicks)
+                .enter().append("line")
+                .attr("class", "grid-line")
+                .attr("x1", xScale(X_DOMAIN[0]))
+                .attr("x2", xScale(X_DOMAIN[1]))
+                .attr("y1", d => yScale(d))
+                .attr("y2", d => yScale(d));
+
+            // --- 4. Draw Path (Area and Line) ---
+            
+            // D3 Line Generator with smoothing
+            const lineGenerator = d3.line()
+                .x(d => xScale(d.x))
+                .y(d => yScale(d.y))
+                .curve(d3.curveCatmullRom); // Use CatmullRom for smooth curves
+
+            // Draw Layer 1: The "Covered Space"
+            const pathArea = svg.append("path")
+                .datum(routeData)
+                .attr("class", "path-area")
+                .attr("d", lineGenerator);
+
+            // Draw Layer 2: The "Optimisation Route"
+            const pathLine = svg.append("path")
+                .datum(routeData)
+                .attr("class", "path-line")
+                .attr("d", lineGenerator);
+
+            // --- 5. Transition: "Drawing" the Path ---
+            [pathArea, pathLine].forEach(path => {
+                const totalLength = path.node().getTotalLength();
+                path
+                    .attr("stroke-dasharray", totalLength + " " + totalLength)
+                    .attr("stroke-dashoffset", totalLength)
+                    .transition()
+                    .duration(3000) // 3 second draw time
+                    .ease(d3.easeLinear)
+                    .attr("stroke-dashoffset", 0)
+                    .on("end", showArrows); // After drawing, fade in the arrows
+            });
+
+
+            // --- 6. Draw Arrows *on* the Path ---
+            const pathNode = pathLine.node();
+            const totalLength = pathNode.getTotalLength();
+            // Define percentages along the path to place arrows
+            const arrowPercentages = [0.1, 0.2, 0.3, 0.4, 0.48, 0.55, 0.63, 0.7, 0.8, 0.88, 0.95];
+            
+            const arrowData = arrowPercentages.map(p => {
+                const L = totalLength * p;
+                const pCurrent = pathNode.getPointAtLength(L);
+                // Get a point just before to calculate the angle
+                const pPrev = pathNode.getPointAtLength(L - 5); 
+                const angle = Math.atan2(pCurrent.y - pPrev.y, pCurrent.x - pPrev.x) * (180 / Math.PI);
+                
+                return {
+                    x: pCurrent.x,
+                    y: pCurrent.y,
+                    angle: angle
+                };
+            });
+
+            // The 'd' attribute for a small '>' arrow shape
+            const arrowShape = "M-4,-3 L1,0 L-4,3"; 
+            
+            const arrows = svg.selectAll(".path-arrow")
+                .data(arrowData)
+                .enter().append("path")
+                .attr("class", "path-arrow")
+                .attr("d", arrowShape)
+                .attr("transform", d => `translate(${d.x}, ${d.y}) rotate(${d.angle})`);
+            
+            // Function to be called at end of transition
+            function showArrows() {
+                arrows.transition().duration(500).style("opacity", 1);
+            }
+
+            // --- 7. Draw Key Points (x and x') ---
+            const keyPointGroup = svg.selectAll(".key-point")
+                .data(keyPoints)
+                .enter().append("g")
+                .attr("class", "key-point");
+
+            keyPointGroup.append("rect")
+                .attr("class", "key-point-rect") // Class for interaction
+                .attr("x", d => xScale(d.x) - 10) // Center the rect
+                .attr("y", d => yScale(d.y) - 10) // Center the rect
+                .attr("width", 20)
+                .attr("height", 20)
+                .attr("fill", d => d.color);
+
+            keyPointGroup.append("text")
+                .attr("class", "key-point-label") // Class for interaction
+                .attr("x", d => xScale(d.x + 0.3)) // Offset label
+                .attr("y", d => yScale(d.y + 0.3))
+                .html(d => (d.label === "x'") ? "x<tspan dy='-0.3em'>'</tspan>" : d.label); // Handle prime
+
+
+            // --- 8. Draw Text Labels ---
+            svg.append("text")
+                .attr("class", "chart-label")
+                .attr("x", xScale(6))
+                .attr("y", yScale(15.2))
+                .attr("text-anchor", "middle")
+                .text("random start");
+
+            svg.append("text")
+                .attr("class", "chart-label")
+                .attr("x", xScale(8.5))
+                .attr("y", yScale(5.5))
+                .attr("text-anchor", "middle")
+                .attr("transform", `rotate(-30, ${xScale(8.5)}, ${yScale(5.5)})`)
+                .style("fill", "#06b6d4") // cyan
+                .text("covered space");
+                
+            svg.append("text")
+                .attr("class", "chart-label")
+                .attr("x", xScale(10.5))
+                .attr("y", yScale(5.5))
+                .attr("text-anchor", "middle")
+                .attr("transform", `rotate(-30, ${xScale(10.5)}, ${yScale(5.5)})`)
+                .text("no coverage");
+
+
+            // --- 9. Interaction ---
+            pathArea // Select the thick, transparent path
+                .on("mouseover", function() {
+                    svg.classed("highlight-points", true); // Add class to SVG
+                })
+                .on("mouseout", function() {
+                    svg.classed("highlight-points", false); // Remove class from SVG
+                });
+
+        });
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>All Visualizations — Combined Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "SF Pro Text",
+        -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f3f4f6;
+    }
+
+    .tab-button {
+      padding: 0.6rem 1.1rem;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      border: 1px solid transparent;
+      cursor: pointer;
+      background: transparent;
+      color: #6b7280;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .tab-button:hover {
+      background: #e5e7eb;
+      color: #111827;
+    }
+
+    .tab-button.active {
+      background: #111827;
+      color: #f9fafb;
+      border-color: #111827;
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.25);
+    }
+
+    .chart-panel {
+      display: none;
+      margin-top: 1.25rem;
+    }
+
+    .chart-panel.active {
+      display: block;
+    }
+
+    .chart-frame {
+      width: 100%;
+      border: none;
+      border-radius: 1rem;
+      background: white;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      min-height: 840px; /* 与 Network.html 画布高度一致 */
+    }
+
+    @media (max-width: 768px) {
+      .chart-frame {
+        min-height: 900px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="max-w-6xl mx-auto px-4 py-8">
+    <header class="mb-6">
+      <h1 class="text-3xl font-extrabold text-gray-900 mb-2">
+        Model Visualizations Dashboard
+      </h1>
+      <p class="text-sm text-gray-500">
+        点击标签切换六个可视化模块；每个模块在独立 iframe 中运行，保留原始样式与交互。
+        非激活模块将在首次点击时再加载，以避免动画同时触发。
+      </p>
+    </header>
+
+    <!-- 顶部标签导航（Note 在最后） -->
+    <nav
+      class="flex flex-wrap gap-2 items-center border border-gray-200 rounded-full px-2 py-2 bg-white/80 backdrop-blur-sm shadow-sm justify-center"
+    >
+      <button class="tab-button active" data-tab="frequency">
+        Frequency
+      </button>
+      <button class="tab-button" data-tab="route">
+        Route
+      </button>
+      <button class="tab-button" data-tab="vector">
+        Vector
+      </button>
+      <button class="tab-button" data-tab="venn">
+        Venn
+      </button>
+      <button class="tab-button" data-tab="network">
+        Network
+      </button>
+      <button class="tab-button" data-tab="note">
+        Note
+      </button>
+    </nav>
+
+    <!-- 模块内容区域：仅 Frequency 默认加载，其它使用 data-src 懒加载 -->
+    <section id="panel-frequency" class="chart-panel active">
+      <iframe
+        src="Frequency.html"
+        title="Frequency"
+        class="chart-frame"
+      ></iframe>
+    </section>
+
+    <section id="panel-route" class="chart-panel">
+      <iframe
+        data-src="Route.html"
+        title="Route"
+        class="chart-frame"
+      ></iframe>
+    </section>
+
+    <section id="panel-vector" class="chart-panel">
+      <iframe
+        data-src="Vector.html"
+        title="Vector"
+        class="chart-frame"
+      ></iframe>
+    </section>
+
+    <section id="panel-venn" class="chart-panel">
+      <iframe
+        data-src="Venn.html"
+        title="Venn"
+        class="chart-frame"
+      ></iframe>
+    </section>
+
+    <section id="panel-network" class="chart-panel">
+      <iframe
+        data-src="Network.html"
+        title="Network"
+        class="chart-frame"
+      ></iframe>
+    </section>
+
+    <section id="panel-note" class="chart-panel">
+      <iframe
+        data-src="Note.html"
+        title="Note"
+        class="chart-frame"
+      ></iframe>
+    </section>
+  </div>
+
+  <!-- 标签切换 + 懒加载逻辑 -->
+  <script>
+    const tabButtons = document.querySelectorAll(".tab-button");
+    const panels = {
+      frequency: document.getElementById("panel-frequency"),
+      route: document.getElementById("panel-route"),
+      vector: document.getElementById("panel-vector"),
+      venn: document.getElementById("panel-venn"),
+      network: document.getElementById("panel-network"),
+      note: document.getElementById("panel-note"),
+    };
+
+    // 已加载过的面板 key，Frequency 默认已加载
+    const loaded = new Set(["frequency"]);
+
+    function activateTab(targetKey, clickedButton) {
+      // 按钮高亮
+      tabButtons.forEach((b) => b.classList.remove("active"));
+      clickedButton.classList.add("active");
+
+      // 懒加载：首次点击时，把 data-src 写入 src
+      const panel = panels[targetKey];
+      if (panel && !loaded.has(targetKey)) {
+        const iframe = panel.querySelector("iframe");
+        if (iframe && iframe.dataset.src && !iframe.src) {
+          iframe.src = iframe.dataset.src;
+        }
+        loaded.add(targetKey);
+      }
+
+      // 面板显隐
+      Object.entries(panels).forEach(([key, p]) => {
+        p.classList.toggle("active", key === targetKey);
+      });
+    }
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-tab");
+        if (!target || !panels[target]) return;
+        activateTab(target, btn);
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>D3 Overlapping Area Chart</title>
+    <!-- Load Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        /* Use Inter font */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Style for the chart container */
+        #chart-container {
+            width: 100%;
+            max-width: 1000px;
+            margin: 2rem auto;
+            background-color: #ffffff;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            padding: 1.5rem;
+        }
+        /* Style for the D3 axes */
+        .x-axis path, .x-axis line,
+        .y-axis path, .y-axis line {
+            stroke: #d1d5db; /* gray-300 */
+        }
+        .x-axis .tick text,
+        .y-axis .tick text {
+            font-size: 0.875rem; /* text-sm */
+            fill: #4b5563; /* gray-600 */
+        }
+        .axis-label {
+            font-size: 0.875rem; /* text-sm */
+            font-weight: 500; /* medium */
+            fill: #374151; /* gray-700 */
+            text-anchor: middle;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div id="chart-container">
+        <h1 class="text-xl font-bold text-gray-800 mb-2 text-center">Model Frequency Over Time</h1>
+        <p class="text-sm text-gray-500 mb-4 text-center">Hover over an area to highlight it.</p>
+        
+        <!-- Legend -->
+        <div id="legend" class="flex flex-wrap justify-center gap-x-4 gap-y-2 mb-4"></div>
+        
+        <!-- SVG container for the D3 chart -->
+        <div id="chart"></div>
+    </div>
+
+    <script>
+        // 1. Mock Data (approximated from the image)
+        const data = [
+            { year: 1980, set: 0, sequence: 0, vector: 0, endToEnd: 0 },
+            { year: 1985, set: 0.5, sequence: 0, vector: 0, endToEnd: 0 },
+            { year: 1987, set: 1, sequence: 0, vector: 0.5, endToEnd: 0 },
+            { year: 1989, set: 0.2, sequence: 0, vector: 1, endToEnd: 0 },
+            { year: 1991, set: 0, sequence: 1, vector: 0.2, endToEnd: 0 },
+            { year: 1993, set: 0, sequence: 0.2, vector: 0, endToEnd: 0.5 },
+            { year: 1995, set: 0, sequence: 0, vector: 0, endToEnd: 1 },
+            { year: 1997, set: 0.2, sequence: 0, vector: 0, endToEnd: 1 },
+            { year: 1999, set: 0, sequence: 0, vector: 0.5, endToEnd: 0.2 },
+            { year: 2001, set: 0.8, sequence: 0, vector: 0, endToEnd: 0 },
+            { year: 2003, set: 1.5, sequence: 0.5, vector: 1, endToEnd: 0 },
+            { year: 2005, set: 1, sequence: 1, vector: 2, endToEnd: 0 },
+            { year: 2007, set: 0.2, sequence: 2, vector: 1, endToEnd: 0.5 },
+            { year: 2009, set: 0, sequence: 0.5, vector: 2, endToEnd: 0 },
+            { year: 2011, set: 0.5, sequence: 0, vector: 0.5, endToEnd: 2.5 },
+            { year: 2013, set: 1, sequence: 0, vector: 4, endToEnd: 3 },
+            { year: 2015, set: 0, sequence: 0, vector: 5, endToEnd: 4 },
+            { year: 2017, set: 0, sequence: 0, vector: 4, endToEnd: 1.5 },
+            { year: 2019, set: 0, sequence: 0, vector: 0.5, endToEnd: 10 },
+            { year: 2020, set: 0, sequence: 0, vector: 0.2, endToEnd: 4 },
+            { year: 2021, set: 0, sequence: 0, vector: 0, endToEnd: 0 }
+        ];
+
+        // Keys for the models
+        const keys = ['set', 'sequence', 'vector', 'endToEnd'];
+        
+        // Labels for the legend
+        const labels = {
+            set: 'Set model',
+            sequence: 'Sequence model',
+            vector: 'Vector model',
+            endToEnd: 'End-to-end'
+        };
+
+        // Colors (chosen to be similar to the image)
+        const color = d3.scaleOrdinal()
+            .domain(keys)
+            .range(['#69c0ab', '#f2a669', '#847fbc', '#e079aa']);
+
+        // 2. Chart Setup
+        const margin = { top: 20, right: 30, bottom: 50, left: 50 };
+        
+        // Use ResizeObserver to make the chart responsive
+        const container = document.getElementById('chart');
+        
+        const renderChart = () => {
+            // Clear previous render
+            container.innerHTML = '';
+
+            const width = container.clientWidth - margin.left - margin.right;
+            const height = 400 - margin.top - margin.bottom;
+
+            // Create SVG element
+            const svg = d3.select("#chart")
+                .append("svg")
+                .attr("width", "100%")
+                .attr("height", "100%")
+                .attr("viewBox", `0 0 ${width + margin.left + margin.right} ${height + margin.top + margin.bottom}`)
+                .append("g")
+                .attr("transform", `translate(${margin.left},${margin.top})`);
+
+            // 3. Scales
+            // X Scale (Time)
+            const x = d3.scaleLinear()
+                .domain(d3.extent(data, d => d.year))
+                .range([0, width]);
+
+            // Y Scale (Linear)
+            const y = d3.scaleLinear()
+                .domain([0, 11]) // Set max to 11 (just over the 10 max from data)
+                .range([height, 0]);
+
+            // 4. Axes
+            // X Axis
+            svg.append("g")
+                .attr("transform", `translate(0,${height})`)
+                .attr("class", "x-axis")
+                .call(d3.axisBottom(x).tickFormat(d3.format("d"))); // Format as integer (no commas)
+
+            // Y Axis
+            svg.append("g")
+                .attr("class", "y-axis")
+                .call(d3.axisLeft(y));
+
+            // Axis Labels
+            svg.append("text")
+                .attr("class", "axis-label")
+                .attr("x", width / 2)
+                .attr("y", height + margin.bottom - 10)
+                .text("Year");
+
+            svg.append("text")
+                .attr("class", "axis-label")
+                .attr("transform", "rotate(-90)")
+                .attr("x", -height / 2)
+                .attr("y", -margin.left + 15)
+                .text("Frequency");
+
+            // 5. Area Generators
+            // Initial state for transition (flat line at the bottom)
+            const areaGeneratorInitial = d3.area()
+                .x(d => x(d.year))
+                .y0(height)
+                .y1(height) // Start at height (bottom)
+                .curve(d3.curveBasis);
+
+            // Final state for the area
+            const areaGenerator = d3.area()
+                .x(d => x(d.year))
+                .y0(height)
+                .y1(d => y(d.value)) // Go to the data value
+                .curve(d3.curveBasis); // Use curveBasis for smooth lines
+
+            // 6. Draw Areas with Transition
+            svg.selectAll(".area-path")
+                .data(keys)
+                .join("path")
+                  .attr("class", "area-path")
+                  .attr("fill", d => color(d))
+                  .attr("fill-opacity", 0.7)
+                  .attr("d", key => areaGeneratorInitial(data.map(d => ({ year: d.year, value: d[key] })))) // Start flat
+                  // 3. TRANSITION
+                  .transition()
+                  .duration(1500)
+                  .attr("d", key => areaGenerator(data.map(d => ({ year: d.year, value: d[key] })))) // Animate to final shape
+                  
+                  // 4. INTERACTION
+                  .selection() // Get the selection back after transition
+                  .on("mouseover", (event, d) => {
+                      const hoveredKey = d;
+                      svg.selectAll(".area-path")
+                         .transition()
+                         .duration(200)
+                         .attr("fill-opacity", k => (k === hoveredKey ? 0.9 : 0.2));
+                  })
+                  .on("mouseout", (event, d) => {
+                      svg.selectAll(".area-path")
+                         .transition()
+                         .duration(200)
+                         .attr("fill-opacity", 0.7);
+                  });
+        };
+        
+        // 7. Draw Legend
+        const legend = d3.select("#legend");
+        keys.forEach(key => {
+            const legendItem = legend.append("div")
+                .attr("class", "flex items-center");
+                
+            legendItem.append("div")
+                .attr("class", "w-4 h-4 rounded-full mr-2")
+                .style("background-color", color(key));
+                
+            legendItem.append("span")
+                .attr("class", "text-sm text-gray-700")
+                .text(labels[key]);
+        });
+        
+        // Initial render
+        renderChart();
+
+        // Re-render on window resize
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                renderChart();
+            }, 200);
+        });
+
+    </script>
+</body>
+</html>

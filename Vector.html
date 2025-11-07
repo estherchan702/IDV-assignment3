@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>D3.js Vector Basis and Diagonals</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Base styles */
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Style for the grid lines */
+        .grid-line { stroke: #e5e7eb; stroke-width: 1; }
+        
+        /* Style for the Rhombus basis vectors (Dark Blue solid) */
+        .vector-alpha { stroke: #1e40af; stroke-width: 3; fill: none; }
+        
+        /* Style for the auxiliary vectors (Cyan dashed) */
+        .vector-beta { 
+            stroke: #06b6d4; 
+            stroke-width: 2.5; 
+            fill: none; 
+            stroke-dasharray: 6 4; 
+            opacity: 0.25; /* Initial low opacity for interaction */
+        }
+        
+        /* Style for the Rhombus shape */
+        .parallelogram { 
+            fill: #f0f9ff; /* Very Light Cyan background */
+            stroke: #374151; 
+            stroke-width: 1.5; 
+            cursor: pointer; 
+            transition: stroke-width 0.3s ease;
+        }
+        
+        /* Style for vector labels */
+        .vector-label { 
+            font-size: 16px; 
+            fill: #1f2937;
+        }
+        
+        /* FIX: Enforce bold and italic styling specifically on the base 'e' character */
+        .base-vector-char {
+            font-weight: 900 !important; /* Force extra bold to resemble \mathbf{e} */
+            font-style: italic !important;
+        }
+        
+        /* Custom styles for subscript/superscript using tspans */
+        .subscript-char { font-size: 0.6em; }
+        .superscript-char { font-size: 0.8em; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-8 flex flex-col items-center">
+
+    <div class="max-w-4xl w-full">
+        <div class="bg-white shadow-xl rounded-xl p-8">
+            <h1 class="text-3xl font-extrabold text-gray-800 mb-2">Vector Basis and Diagonals in D3.js</h1>
+            <p class="text-gray-500 mb-6">(Rhombus/Parallelogram Visualization)</p>
+            
+            <div id="chart-container" class="flex justify-center border border-gray-200 rounded-lg p-2">
+                <!-- D3.js SVG will be appended here -->
+            </div>
+            
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- Setup and Scales ---
+            const WIDTH = 650;
+            const HEIGHT = 450;
+            const MARGIN = 40;
+            
+            // Grid Range (11x8 units for better centering)
+            const X_MIN = 0;
+            const X_MAX = 11; 
+            const Y_MIN = 0;
+            const Y_MAX = 8;
+            
+            // Scales
+            const xScale = d3.scaleLinear().domain([X_MIN, X_MAX]).range([MARGIN, WIDTH - MARGIN]);
+            const yScale = d3.scaleLinear().domain([Y_MIN, Y_MAX]).range([HEIGHT - MARGIN, MARGIN]);
+
+            // SVG Container
+            const svg = d3.select("#chart-container").append("svg")
+                .attr("width", WIDTH).attr("height", HEIGHT)
+                .attr("viewBox", `0 0 ${WIDTH} ${HEIGHT}`);
+            
+            // Arrowhead Marker Definition
+            svg.append("defs").selectAll("marker")
+                .data(["alpha", "beta"])
+                .enter().append("marker")
+                .attr("id", d => "arrow-" + d)
+                .attr("viewBox", "0 -5 10 10")
+                .attr("refX", 8)
+                .attr("refY", 0)
+                .attr("markerWidth", 8)
+                .attr("markerHeight", 8)
+                .attr("orient", "auto")
+                .append("path")
+                .attr("d", "M0,-5L10,0L0,5")
+                .attr("fill", d => d === "alpha" ? "#1e40af" : "#06b6d4"); // Match vector colors
+
+            // --- Data Definition for Rhombus ---
+            const O = { x: 2, y: 2 }; // V_BL (Bottom Left / Origin)
+            
+            // Basis vectors (u=(5,0) and v=(3,4))
+            const e1_alpha_head = { x: 7, y: 2 }; // V_BR (Bottom Right)
+            const e2_alpha_head = { x: 5, y: 6 }; // V_TL (Top Left)
+            const fourth_vertex = { x: 10, y: 6 }; // V_TR (Top Right)
+
+            const data = {
+                // Basis vectors (lines) remain unchanged for clear geometry
+                vectors_alpha: [
+                    { id: 'e1_alpha', start: O, end: e1_alpha_head }, // V_BL to V_BR
+                    { id: 'e2_alpha', start: O, end: e2_alpha_head }  // V_BL to V_TL
+                ],
+                // Diagonals (lines) remain unchanged
+                vectors_beta: [
+                    // Diagonal 1 (Sum Vector / Long Diagonal)
+                    { id: 'd1_sum', start: O, end: fourth_vertex, hasArrow: true }, 
+                    // Diagonal 2 (Difference Vector / Short Diagonal)
+                    { id: 'd2_diff', start: e1_alpha_head, end: e2_alpha_head, hasArrow: false }
+                ],
+                parallelogram: [ O, e1_alpha_head, fourth_vertex, e2_alpha_head ]
+            };
+
+            // New data structure for labels, positioned at the vertices as requested
+            const vertexLabels = [
+                // Top Edge Vertices (Alpha Labels)
+                // e2^alpha (Top Left Vertex)
+                { id: 'v_tl', x: e2_alpha_head.x - 0.2, y: e2_alpha_head.y + 0.5, label: 'e_2^\\alpha', color: 'text-blue-700' }, 
+                // e1^alpha (Top Right Vertex)
+                { id: 'v_tr', x: fourth_vertex.x - 0.2, y: fourth_vertex.y + 0.5, label: 'e_1^\\alpha', color: 'text-blue-700' }, 
+
+                // Bottom Edge Vertices (Beta Labels)
+                // e2^beta (Bottom Left Vertex / Origin)
+                { id: 'v_bl', x: O.x - 0.2, y: O.y - 0.5, label: 'e_2^\\beta', color: 'text-cyan-600' }, 
+                // e1^beta (Bottom Right Vertex)
+                { id: 'v_br', x: e1_alpha_head.x - 0.2, y: e1_alpha_head.y - 0.5, label: 'e_1^\\beta', color: 'text-cyan-600' }  
+            ];
+
+            // --- Drawing Elements ---
+
+            // 1. Grid (Optimized using D3 Data Join)
+            const xGridData = d3.range(X_MIN, X_MAX + 1); // [0, 1, ..., 11]
+            const yGridData = d3.range(Y_MIN, Y_MAX + 1); // [0, 1, ..., 8]
+
+            // Vertical lines
+            svg.selectAll(".x-grid-line")
+                .data(xGridData)
+                .enter().append("line")
+                .attr("class", "grid-line x-grid-line")
+                .attr("x1", d => xScale(d)).attr("x2", d => xScale(d)) // Fixed X coordinate
+                .attr("y1", yScale(Y_MAX)).attr("y2", yScale(Y_MIN)); // Full Y range
+
+            // Horizontal lines
+            svg.selectAll(".y-grid-line")
+                .data(yGridData)
+                .enter().append("line")
+                .attr("class", "grid-line y-grid-line")
+                .attr("x1", xScale(X_MIN)).attr("x2", xScale(X_MAX)) // Full X range
+                .attr("y1", d => yScale(d)).attr("y2", d => yScale(d)); // Fixed Y coordinate
+
+
+            // 2. Rhombus Shape
+            const lineGenerator = d3.line().x(d => xScale(d.x)).y(d => yScale(d.y));
+
+            const parallelogram = svg.append("path")
+                .datum(data.parallelogram)
+                .attr("class", "parallelogram")
+                .attr("d", d => lineGenerator(d) + "Z") 
+                .style("opacity", 0.9);
+
+            // 3. Vectors Beta (Cyan Dashed Diagonals)
+            const vectors_beta = svg.selectAll(".vector-beta-group")
+                .data(data.vectors_beta)
+                .enter().append("g")
+                .attr("class", "vector-beta-group");
+
+            const betaLines = vectors_beta.append("line")
+                .attr("class", "vector-beta")
+                .attr("x1", d => xScale(d.start.x)).attr("y1", d => yScale(d.start.y))
+                .attr("x2", d => xScale(d.end.x)).attr("y2", d => yScale(d.end.y))
+                // Only apply marker if 'hasArrow' is true (i.e., for the sum vector diagonal)
+                .attr("marker-end", d => d.hasArrow ? "url(#arrow-beta)" : null);
+                
+            // 4. Vectors Alpha (Dark Blue Solid) - Transition: Growing from origin
+            const vectors_alpha = svg.selectAll(".vector-alpha-group")
+                .data(data.vectors_alpha)
+                .enter().append("g")
+                .attr("class", "vector-alpha-group");
+
+            vectors_alpha.append("line")
+                .attr("class", "vector-alpha")
+                .attr("x1", xScale(O.x)).attr("y1", yScale(O.y))
+                .attr("marker-end", "url(#arrow-alpha)")
+                
+                // Transition Start State
+                .attr("x2", xScale(O.x)).attr("y2", yScale(O.y))
+                
+                // Transition to Rhombus state
+                .transition()
+                .duration(1500)
+                .delay(500)
+                .attr("x2", d => xScale(d.end.x))
+                .attr("y2", d => yScale(d.end.y));
+
+            // 5. Labels
+            svg.selectAll(".vertex-label-group")
+                .data(vertexLabels)
+                .enter().append("text")
+                .attr("class", "vector-label")
+                .attr("x", d => xScale(d.x))
+                .attr("y", d => yScale(d.y))
+                .html(d => {
+                    // Extract base 'e', subscript '1' or '2', and superscript 'alpha' or 'beta'
+                    const parts = d.label.match(/e_(\d)\^\\(\w+)/);
+                    if (parts) {
+                        const index = parts[1];
+                        const sup = parts[2].replace('alpha', 'α').replace('beta', 'β');
+                        const colorClass = d.color.replace('text-', 'fill-'); 
+                        
+                        // ADJUSTMENTS:
+                        // Subscript: dx="0.5em" maintains spacing from 'e'.
+                        // Superscript: dy="-9" (Higher) and dx="-0.6em" (Slightly right of previous)
+                        
+                        // 1. Base 'e' (Bold/Italic)
+                        return `<tspan class="${colorClass} base-vector-char">e</tspan>` +
+                               // 2. Subscript (index) - move down 3 units, starts 0.5em after 'e' 
+                               `<tspan class="subscript-char" dy="3" dx="0.5em">${index}</tspan>` +
+                               // 3. Superscript (alpha/beta) - move up 9 units (even higher), pulls back horizontally less (more to the right)
+                               `<tspan class="superscript-char" dy="-9" dx="-0.6em">${sup}</tspan>`; 
+                    }
+                    return d.label;
+                })
+                .style("opacity", 0.9);
+
+            // 6. Draw all four vertices (Optimized using D3 Data Join)
+            const allVertices = [O, e1_alpha_head, e2_alpha_head, fourth_vertex];
+
+            svg.selectAll(".vertex-point")
+                .data(allVertices)
+                .enter()
+                .append("circle")
+                .attr("class", "vertex-point")
+                .attr("cx", d => xScale(d.x))
+                .attr("cy", d => yScale(d.y))
+                .attr("r", 4)
+                .attr("fill", "#1f2937");
+
+
+            // --- 7. Interaction: Highlight Beta vectors on Rhombus Hover ---
+            parallelogram
+                .on("mouseover", function() {
+                    betaLines.transition()
+                        .duration(300)
+                        .style("opacity", 1.0); // Highlight
+                })
+                .on("mouseout", function() {
+                    betaLines.transition()
+                        .duration(500)
+                        .style("opacity", 0.25); // Revert
+                });
+        });
+    </script>
+</body>
+</html>
